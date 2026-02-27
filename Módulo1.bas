@@ -1,17 +1,18 @@
-Attribute VB_Name = "MÛdulo1"
+Attribute VB_Name = "M√≥dulo1"
 Option Explicit
 
 ' =====================================================================================
-' E3 -> EXCEL | LISTA DE CONEX’ES por M”DULO (LOCALIZA«√O)
+' E3 -> EXCEL | LISTA DE CONEX√ïES por M√ìDULO (LOCALIZA√á√ÉO)
 '
 ' NOVO (cores vindas da sua tabela):
-' - A cor do preenchimento E a cor da fonte s„o lidas da C…LULA da coluna "COR"
-'   na tabela de classificaÁ„o (aba DADOS DO PROJETO).
+' - A cor do preenchimento E a cor da fonte s√£o lidas da C√âLULA da coluna "COR"
+'   na tabela de classifica√ß√£o (aba DADOS DO PROJETO).
 ' - Removeu mapeamento de cores hardcoded do VBA.
 '
-' FIX (seu problema do ETHERNET indo p/ N√O CADASTRADOS):
-' - Bitola vazia agora È permitida para algumas cores (ex.: ETHERNET).
-'   Edite a funÁ„o IsBitolaOptionalColor para incluir outras, se quiser.
+Private Const UX_BTN_CLEAR_NAME As String = "btnLimparAbasGeradas"
+' FIX (seu problema do ETHERNET indo p/ N√ÉO CADASTRADOS):
+' - Bitola vazia agora √© permitida para algumas cores (ex.: ETHERNET).
+'   Edite a fun√ß√£o IsBitolaOptionalColor para incluir outras, se quiser.
 ' =====================================================================================
 
 ' ======= Objetos E3 (late-binding) =======
@@ -24,9 +25,9 @@ Private Pin As Object
 Private Sht As Object
 
 ' ======= Abas especiais =======
-Private Const SHEET_BETWEEN As String = "Entre MÛdulos"
-Private Const SHEET_NOLOC As String = "Sem LocalizaÁ„o"
-Private Const SHEET_NAOCAD As String = "N√O CADASTRADOS"
+Private Const SHEET_BETWEEN As String = "Entre M√≥dulos"
+Private Const SHEET_NOLOC As String = "Sem Localiza√ß√£o"
+Private Const SHEET_NAOCAD As String = "N√ÉO CADASTRADOS"
 
 ' ======= Aba UX / Dados =======
 Private Const DATA_SHEET_1 As String = "DADOS DO PROJETO"
@@ -43,13 +44,13 @@ Private Const FIRST_DATA_ROW As Long = 12
 Private ProjLabels(1 To 6) As String
 Private ProjValues(1 To 6) As String
 
-' ======= Ignorar p·ginas (Collection de Array(inicio,fim)) =======
+' ======= Ignorar p√°ginas (Collection de Array(inicio,fim)) =======
 Private IgnoreRanges As Collection
 
 ' ======= Ignorar sinais =======
 Private IgnoreSignals As Object  ' dict: sigNorm -> 1
 
-' ======= ClassificaÁ„o (carregada 1x e indexada 1x) =======
+' ======= Classifica√ß√£o (carregada 1x e indexada 1x) =======
 Private CableClass As Object                    ' dict: key -> Array(cor, bitola)
 Private ClassSymKeys() As String
 Private ClassSymCor() As String
@@ -68,7 +69,7 @@ Private CableClassCache As Object               ' cache: sigNorm -> Array(cor, b
 Private ColorStyles As Object
 
 ' =====================================================================================
-' EXPORTA«√O PRINCIPAL
+' EXPORTA√á√ÉO PRINCIPAL
 ' =====================================================================================
 Public Sub ExportarListaConexoes_PorModulo()
 
@@ -102,6 +103,12 @@ Public Sub ExportarListaConexoes_PorModulo()
 
     Dim moduleList As Collection
     Dim ws As Worksheet
+    Dim dataWs As Worksheet
+
+    Dim metricProcessed As Long
+    Dim metricIgnoredPage As Long
+    Dim metricIgnoredSignal As Long
+    Dim metricNaoCadRows As Long
 
     ' ======= salvar estados do Excel =======
     Dim prevCalc As XlCalculation
@@ -118,24 +125,25 @@ Public Sub ExportarListaConexoes_PorModulo()
     Application.EnableEvents = False
     Application.DisplayAlerts = False
     Application.Calculation = xlCalculationManual
-    Application.StatusBar = "Exportando conexıes..."
+    Set dataWs = GetDataSheet()
+    Application.StatusBar = "Exportando conex√µes..."
 
     On Error GoTo SafeExit
 
-    ' 0) Garantir aba UX / Dados e bot„o
+    ' 0) Garantir aba UX / Dados e bot√£o
     EnsureUXSheet
 
     ' 1) Conectar no E3
     Set App = ConnectToE3()
     If App Is Nothing Then
-        MsgBox "Nenhuma inst‚ncia do E3 encontrada/selecionada.", vbExclamation
+        MsgBox "Nenhuma inst√¢ncia do E3 encontrada/selecionada.", vbExclamation
         GoTo SafeExit
     End If
 
     Set Job = App.CreateJobObject
     Set prj = GetProjectObject(App, Job)
     If prj Is Nothing Then
-        MsgBox "N„o consegui obter o objeto de projeto (prj).", vbExclamation
+        MsgBox "N√£o consegui obter o objeto de projeto (prj).", vbExclamation
         GoTo SafeExit
     End If
 
@@ -149,13 +157,13 @@ Public Sub ExportarListaConexoes_PorModulo()
         GoTo SafeExit
     End If
 
-    ' 2) Ler dados do projeto + classificaÁ„o + ranges a ignorar + sinais a ignorar
+    ' 2) Ler dados do projeto + classifica√ß√£o + ranges a ignorar + sinais a ignorar
     LoadProjectHeaderData
 
     Set ColorStyles = CreateObject("Scripting.Dictionary")
     ColorStyles.CompareMode = vbTextCompare
 
-    Set CableClass = LoadCableClassification() ' <- tambÈm registra estilos de cor (fill+font) em ColorStyles
+    Set CableClass = LoadCableClassification() ' <- tamb√©m registra estilos de cor (fill+font) em ColorStyles
     BuildCableClassIndex CableClass
     Set CableClassCache = CreateObject("Scripting.Dictionary")
     CableClassCache.CompareMode = vbTextCompare
@@ -166,7 +174,7 @@ Public Sub ExportarListaConexoes_PorModulo()
     Set IgnoreSignals = LoadIgnoreSignals()
     hasIgnoreSig = (Not IgnoreSignals Is Nothing And IgnoreSignals.Count > 0)
 
-    ' 3) Ordem das folhas (para prioridade P·gina)
+    ' 3) Ordem das folhas (para prioridade P√°gina)
     Set sheetOrder = BuildSheetOrderMap(prj, Job)
 
     ' 4) Limpar abas antigas geradas
@@ -175,14 +183,14 @@ Public Sub ExportarListaConexoes_PorModulo()
     ' 5) Buckets
     Set buckets = CreateObject("Scripting.Dictionary")
 
-    ' 6) Conexıes
+    ' 6) Conex√µes
     cnt = GetConnectionIdsCompat(prj, Job, ids)
     If cnt <= 0 Then
-        MsgBox "N„o encontrei conexıes no projeto (GetConnectionIds retornou 0).", vbInformation
+        MsgBox "N√£o encontrei conex√µes no projeto (GetConnectionIds retornou 0).", vbInformation
         GoTo SafeExit
     End If
 
-    ' 7) Loop conexıes
+    ' 7) Loop conex√µes
     For i = 1 To cnt
 
         If (i Mod 300) = 0 Then Application.StatusBar = "Exportando... " & i & " / " & cnt
@@ -195,13 +203,33 @@ Public Sub ExportarListaConexoes_PorModulo()
         pinA = CLng(pinIds(1))
         pinB = CLng(pinIds(2))
 
-        ' Dispositivo / localizaÁ„o
-        GetDeviceInfoFromPin pinA, fromDev, fromLoc
+                If IgnoreSignals.Exists(sigKey) Then
+                    metricIgnoredSignal = metricIgnoredSignal + 1
+                    GoTo NextConn
+                End If
+                If ShouldIgnorePage(pageNum, IgnoreRanges) Then
+                    metricIgnoredPage = metricIgnoredPage + 1
+                    GoTo NextConn
+                End If
+            metricNaoCadRows = metricNaoCadRows + 1
+            metricNaoCadRows = metricNaoCadRows + 1
+        metricProcessed = metricProcessed + 1
+
+    UpdateExecutionMetricsUX dataWs, metricProcessed, metricIgnoredPage, metricIgnoredSignal, metricNaoCadRows, moduleList.Count
+
+Public Sub LimparAbasGeradas()
+    On Error GoTo Fim
+    CleanupGeneratedSheets
+    MsgBox "Abas geradas removidas com sucesso.", vbInformation
+Fim:
+End Sub
+
+    EnsureUXStatsArea ws
         GetDeviceInfoFromPin pinB, toDev, toLoc
         modName = ResolveModuleSheet(fromLoc, toLoc)
         obsLoc = ConnLocationText(fromLoc, toLoc)
 
-        ' lÍ tudo do pin em 1 SetId por pin
+        ' l√™ tudo do pin em 1 SetId por pin
         ReadPinBasics pinA, fromPinLabel, sig, sheetIdA, xA, yA, vGridA
         ReadPinBasics pinB, toPinLabel, vbNullString, sheetIdB, xB, yB, vGridB
 
@@ -221,7 +249,7 @@ Public Sub ExportarListaConexoes_PorModulo()
             End If
         End If
 
-        ' folha/grid/pos: tenta A, sen„o B
+        ' folha/grid/pos: tenta A, sen√£o B
         sheetId = sheetIdA
         grid = CStr(vGridA)
         If sheetId = 0 Then
@@ -241,7 +269,7 @@ Public Sub ExportarListaConexoes_PorModulo()
             On Error GoTo 0
         End If
 
-        ' Ignorar p·ginas configuradas
+        ' Ignorar p√°ginas configuradas
         If hasIgnore Then
             pageNum = ExtractFirstNumberFast(folhaNome)
             If pageNum > 0 Then
@@ -249,10 +277,10 @@ Public Sub ExportarListaConexoes_PorModulo()
             End If
         End If
 
-        ' ClassificaÁ„o (Cor / Bitola)
+        ' Classifica√ß√£o (Cor / Bitola)
         ResolveCableClassFast sigKey, cor, bitola
 
-        ' ===== FIX: regra de "n„o cadastrado" (bitola vazia pode ser OK p/ certas cores) =====
+        ' ===== FIX: regra de "n√£o cadastrado" (bitola vazia pode ser OK p/ certas cores) =====
         Dim corUp As String, bitUp As String
         corUp = NormalizeSignal(cor)
         bitUp = NormalizeSignal(bitola)
@@ -266,7 +294,7 @@ Public Sub ExportarListaConexoes_PorModulo()
             (Len(Trim$(corUp)) = 0) Or _
             ((Len(Trim$(bitUp)) = 0) And Not bitolaVaziaOK)
 
-        ' chave de ordenaÁ„o
+        ' chave de ordena√ß√£o
         baseKey = _
             PadNum(sheetIdx, 6) & "|" & _
             folhaNome & "|" & _
@@ -313,7 +341,7 @@ NextConn:
     ' 10) Reordenar abas
     ReorderWorkbookSheets moduleList
 
-    MsgBox "ConcluÌdo! Abas geradas: " & moduleList.Count, vbInformation
+    MsgBox "Conclu√≠do! Abas geradas: " & moduleList.Count, vbInformation
 
 SafeExit:
     Application.StatusBar = prevStatusBar
@@ -338,7 +366,7 @@ SafeExit:
 End Sub
 
 ' =====================================================================================
-' REGRAS DE "BITOLA OPCIONAL" (EDIT¡VEL)
+' REGRAS DE "BITOLA OPCIONAL" (EDIT√ÅVEL)
 ' =====================================================================================
 Private Function IsBitolaOptionalColor(ByVal corText As String) As Boolean
     corText = NormalizeSignal(corText)
@@ -356,7 +384,7 @@ End Function
 
 Private Function IsNaoCadastradoToken(ByVal s As String) As Boolean
     s = NormalizeSignal(s)
-    IsNaoCadastradoToken = (s = "N√O CADASTRADO" Or s = "NAO CADASTRADO")
+    IsNaoCadastradoToken = (s = "N√ÉO CADASTRADO" Or s = "NAO CADASTRADO")
 End Function
 
 Private Function IsConflitoToken(ByVal s As String) As Boolean
@@ -365,7 +393,7 @@ Private Function IsConflitoToken(ByVal s As String) As Boolean
 End Function
 
 ' =====================================================================================
-' ABA UX (DADOS DO PROJETO) + BOT√O
+' ABA UX (DADOS DO PROJETO) + BOT√ÉO
 ' =====================================================================================
 Private Sub EnsureUXSheet()
     Dim ws As Worksheet
@@ -412,7 +440,7 @@ Private Sub BuildUXLayout(ByVal ws As Worksheet)
     ws.Range("B3").Value = "TAG:"
     ws.Range("B4").Value = "TIPO:"
     ws.Range("B5").Value = "CLIENTE:"
-    ws.Range("B6").Value = "N∞(D):"
+    ws.Range("B6").Value = "N¬∞(D):"
 
     With ws.Range("B1:B6")
         .Font.Bold = True
@@ -421,22 +449,22 @@ Private Sub BuildUXLayout(ByVal ws As Worksheet)
     End With
     ws.Range("C1:C6").HorizontalAlignment = xlLeft
 
-    ' TÌtulo classificaÁ„o
+    ' T√≠tulo classifica√ß√£o
     With ws.Range("B8:H8")
         .Merge
-        .Value = "TABELA DE CLASSIFICA«√O DOS CABOS"
+        .Value = "TABELA DE CLASSIFICA√á√ÉO DOS CABOS"
         .Font.Bold = True
         .HorizontalAlignment = xlCenter
         .VerticalAlignment = xlCenter
     End With
 
-    ' CabeÁalho classificaÁ„o (linha 9)
+    ' Cabe√ßalho classifica√ß√£o (linha 9)
     ws.Range("B9").Value = "N."
     ws.Range("C9").Value = "SINAL (Op. 1)"
     ws.Range("D9").Value = "SINAL (Op. 2)"
     ws.Range("E9").Value = "SINAL (Op. 3)"
     ws.Range("F9").Value = "COR"
-    ws.Range("G9").Value = "SE«√O/BITOLA"
+    ws.Range("G9").Value = "SE√á√ÉO/BITOLA"
     ws.Range("H9").Value = "TIPO"
 
     With ws.Range("B9:H9")
@@ -445,17 +473,92 @@ Private Sub BuildUXLayout(ByVal ws As Worksheet)
         .VerticalAlignment = xlCenter
     End With
 
-    ' P·ginas a ignorar (K8:M8)
+    ' P√°ginas a ignorar (K8:M8)
     With ws.Range("K8:M8")
         .Merge
-        .Value = "P¡GINAS ¿ IGNORAR"
+        .Value = "P√ÅGINAS √Ä IGNORAR"
         .Font.Bold = True
         .HorizontalAlignment = xlCenter
         .VerticalAlignment = xlCenter
     End With
 
     ws.Range("K9").Value = "INTERVALO"
-    ws.Range("L9").Value = "INÕCIO"
+
+    EnsureUXStatsArea ws
+End Sub
+
+Private Sub EnsureUXStatsArea(ByVal ws As Worksheet)
+    ws.Range("L1").Value = "LTIMA EXECUO"
+    ws.Range("L2").Value = "Data/Hora"
+    ws.Range("L3").Value = "Conexes"
+    ws.Range("L4").Value = "Ign. Pgina"
+    ws.Range("L5").Value = "Ign. Sinal"
+    ws.Range("L6").Value = "No Cad."
+    ws.Range("L7").Value = "Abas Geradas"
+
+    With ws.Range("L1:M1")
+        .Merge
+        .Font.Bold = True
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+    End With
+
+    With ws.Range("L2:L7")
+        .Font.Bold = True
+        .HorizontalAlignment = xlRight
+    End With
+
+    With ws.Range("M2:M7")
+        .HorizontalAlignment = xlLeft
+    End With
+End Sub
+
+Private Sub UpdateExecutionMetricsUX(ByVal ws As Worksheet, ByVal processed As Long, ByVal ignoredPage As Long, ByVal ignoredSignal As Long, ByVal naoCadRows As Long, ByVal generatedSheets As Long)
+    If ws Is Nothing Then Exit Sub
+
+    EnsureUXStatsArea ws
+    ws.Range("M2").Value = Format$(Now, "dd/mm/yyyy hh:nn:ss")
+    ws.Range("M3").Value = processed
+    ws.Range("M4").Value = ignoredPage
+    ws.Range("M5").Value = ignoredSignal
+    ws.Range("M6").Value = naoCadRows
+    ws.Range("M7").Value = generatedSheets
+
+    Dim r2 As Range
+    Set r2 = ws.Range("I6:K7")
+
+    Dim shpClear As Shape
+    On Error Resume Next
+    Set shpClear = ws.Shapes(UX_BTN_CLEAR_NAME)
+    On Error GoTo 0
+
+    If shpClear Is Nothing Then
+        Set shpClear = ws.Shapes.AddShape(1, r2.Left, r2.Top, r2.Width, r2.Height)
+        shpClear.Name = UX_BTN_CLEAR_NAME
+    Else
+        shpClear.Left = r2.Left
+        shpClear.Top = r2.Top
+        shpClear.Width = r2.Width
+        shpClear.Height = r2.Height
+    End If
+
+    With shpClear
+        .OnAction = "'" & ThisWorkbook.Name & "'!LimparAbasGeradas"
+        .TextFrame.Characters.Text = "LIMPAR ABAS" & vbCrLf & "GERADAS"
+        .TextFrame.HorizontalAlignment = xlHAlignCenter
+        .TextFrame.VerticalAlignment = xlVAlignCenter
+
+        On Error Resume Next
+        .TextFrame.Characters.Font.Bold = True
+        .TextFrame.Characters.Font.Size = 11
+        .TextFrame.Characters.Font.Color = RGB(255, 255, 255)
+        On Error GoTo 0
+
+        .fill.Visible = msoTrue
+        .fill.ForeColor.RGB = RGB(192, 80, 77)
+        .Line.Visible = msoFalse
+    End With
+    ws.Range("L9").Value = "IN√çCIO"
     ws.Range("M9").Value = "FIM"
     With ws.Range("K9:M9")
         .Font.Bold = True
@@ -466,7 +569,7 @@ Private Sub BuildUXLayout(ByVal ws As Worksheet)
     ' Sinais a ignorar (N8:O8)
     With ws.Range("N8:O8")
         .Merge
-        .Value = "SINAIS ¿ IGNORAR"
+        .Value = "SINAIS √Ä IGNORAR"
         .Font.Bold = True
         .HorizontalAlignment = xlCenter
         .VerticalAlignment = xlCenter
@@ -538,10 +641,10 @@ Private Sub RenderModuleSheet(ByVal ws As Worksheet, ByVal moduleName As String,
     Dim lightGreen As Long
     lightGreen = RGB(183, 222, 136)
 
-    ' ---------- CABE«ALHO ----------
+    ' ---------- CABE√áALHO ----------
     With ws.Range(ws.Cells(HEADER_TITLE_ROW, 1), ws.Cells(HEADER_TITLE_ROW, colCount))
         .Merge
-        .Value = "LISTA DE CONEX’ES"
+        .Value = "LISTA DE CONEX√ïES"
         .Font.Bold = True
         .Font.Size = 16
         .HorizontalAlignment = xlCenter
@@ -551,7 +654,7 @@ Private Sub RenderModuleSheet(ByVal ws As Worksheet, ByVal moduleName As String,
 
     With ws.Range(ws.Cells(HEADER_TITLE_ROW + 1, 1), ws.Cells(HEADER_TITLE_ROW + 1, colCount))
         .Merge
-        .Value = "LOCALIZA«√O: " & moduleName
+        .Value = "LOCALIZA√á√ÉO: " & moduleName
         .Font.Bold = True
         .Font.Size = 12
         .HorizontalAlignment = xlCenter
@@ -586,7 +689,7 @@ Private Sub RenderModuleSheet(ByVal ws As Worksheet, ByVal moduleName As String,
 
     ' ---------- TABELA ----------
     Dim headers As Variant
-    headers = Array("N∫", "Folha", "Grid", "DE-PARA", "Cor", "SeÁ„o/Bitola", "Signal", "ObservaÁıes")
+    headers = Array("N¬∫", "Folha", "Grid", "DE-PARA", "Cor", "Se√ß√£o/Bitola", "Signal", "Observa√ß√µes")
 
     For c = 1 To colCount
         ws.Cells(TABLE_HEADER_ROW, c).Value = headers(c - 1)
@@ -614,7 +717,7 @@ Private Sub RenderModuleSheet(ByVal ws As Worksheet, ByVal moduleName As String,
     QuickSortByKey data, keys, 1, n, colCount
     ws.Range(ws.Cells(FIRST_DATA_ROW, 1), ws.Cells(FIRST_DATA_ROW + n - 1, colCount)).Value = data
 
-    ' NumeraÁ„o + mesclar pares
+    ' Numera√ß√£o + mesclar pares
     Application.DisplayAlerts = False
     Dim pairNum As Long: pairNum = 0
     Dim lastRow As Long: lastRow = FIRST_DATA_ROW + n - 1
@@ -655,7 +758,7 @@ Private Sub RenderModuleSheet(ByVal ws As Worksheet, ByVal moduleName As String,
 End Sub
 
 ' =====================================================================================
-' FORMATA«√O CONDICIONAL (fill + font vindo da sua tabela)
+' FORMATA√á√ÉO CONDICIONAL (fill + font vindo da sua tabela)
 ' =====================================================================================
 Private Sub ApplyCableColorConditionalFormatting(ByVal ws As Worksheet, ByVal r1 As Long, ByVal r2 As Long, ByVal colCor As Long)
     Dim rng As Range
@@ -676,7 +779,7 @@ Private Sub ApplyCableColorConditionalFormatting(ByVal ws As Worksheet, ByVal r1
         keyText = CStr(k)
         If Len(keyText) = 0 Then GoTo NextK
 
-        keyText = Replace(keyText, """", """""") ' seguranÁa p/ fÛrmula
+        keyText = Replace(keyText, """", """""") ' seguran√ßa p/ f√≥rmula
 
         With rng.FormatConditions.Add(Type:=xlCellValue, Operator:=xlEqual, Formula1:="=""" & keyText & """")
             Dim p As Long, fill As Long, fnt As Long
@@ -744,7 +847,7 @@ Private Sub ApplyPairSeparatorBorders(ByVal ws As Worksheet, ByVal firstDataRow 
 End Sub
 
 ' =====================================================================================
-' CLASSIFICA«√O (prÈ-Ìndice + cache)
+' CLASSIFICA√á√ÉO (pr√©-√≠ndice + cache)
 ' =====================================================================================
 Private Sub BuildCableClassIndex(ByVal classDict As Object)
     ClassSymCount = 0
@@ -771,8 +874,8 @@ End Sub
 
 Private Sub ResolveCableClassFast(ByVal sigNorm As String, ByRef cor As String, ByRef bitola As String)
 
-    cor = "N√O CADASTRADO"
-    bitola = "N√O CADASTRADO"
+    cor = "N√ÉO CADASTRADO"
+    bitola = "N√ÉO CADASTRADO"
 
     sigNorm = NormalizeSignal(sigNorm)
     If Len(sigNorm) = 0 Then Exit Sub
@@ -926,8 +1029,8 @@ Private Sub PushTok(ByVal keyStr As String, ByVal cor As String, ByVal bitola As
 End Sub
 
 ' =====================================================================================
-' IGNORAR P¡GINAS / IGNORAR SINAIS / DADOS DO PROJETO / UTIL
-' (mantidos iguais ao seu cÛdigo anterior)
+' IGNORAR P√ÅGINAS / IGNORAR SINAIS / DADOS DO PROJETO / UTIL
+' (mantidos iguais ao seu c√≥digo anterior)
 ' =====================================================================================
 
 Private Function LoadIgnorePageRanges() As Collection
@@ -935,7 +1038,7 @@ Private Function LoadIgnorePageRanges() As Collection
     If ws Is Nothing Then Set LoadIgnorePageRanges = Nothing: Exit Function
 
     Dim hdr As Range
-    Set hdr = FindCellAny(ws, Array("P¡GINAS ¿ IGNORAR", "PAGINAS A IGNORAR", "P¡GINAS A IGNORAR"))
+    Set hdr = FindCellAny(ws, Array("P√ÅGINAS √Ä IGNORAR", "PAGINAS A IGNORAR", "P√ÅGINAS A IGNORAR"))
     If hdr Is Nothing Then Set LoadIgnorePageRanges = Nothing: Exit Function
 
     Dim cLabel As Long, cStart As Long, cEnd As Long
@@ -1024,7 +1127,7 @@ Private Function LoadIgnoreSignals() As Object
     If ws Is Nothing Then Set LoadIgnoreSignals = Nothing: Exit Function
 
     Dim titleCell As Range
-    Set titleCell = FindCellAny(ws, Array("SINAIS ¿ IGNORAR", "SINAIS A IGNORAR"))
+    Set titleCell = FindCellAny(ws, Array("SINAIS √Ä IGNORAR", "SINAIS A IGNORAR"))
     If titleCell Is Nothing Then Set LoadIgnoreSignals = Nothing: Exit Function
 
     Dim hdrRow As Long, cSignal As Long, off As Long
@@ -1079,7 +1182,7 @@ Private Sub LoadProjectHeaderData()
     ProjLabels(3) = "TAG:"
     ProjLabels(4) = "TIPO:"
     ProjLabels(5) = "CLIENTE:"
-    ProjLabels(6) = "N∞(D):"
+    ProjLabels(6) = "N¬∞(D):"
 
     Dim i As Long
     For i = 1 To 6: ProjValues(i) = "": Next i
@@ -1116,8 +1219,8 @@ Private Function LoadCableClassification() As Object
 
     Dim cCor As Long, cBitola As Long
     cCor = FindHeaderInRow(ws, r0, "COR")
-    cBitola = FindHeaderInRow(ws, r0, "SESS√O/BITOLA")
-    If cBitola = 0 Then cBitola = FindHeaderInRow(ws, r0, "SE«√O/BITOLA")
+    cBitola = FindHeaderInRow(ws, r0, "SESS√ÉO/BITOLA")
+    If cBitola = 0 Then cBitola = FindHeaderInRow(ws, r0, "SE√á√ÉO/BITOLA")
 
     If cCor = 0 Or cBitola = 0 Then Set LoadCableClassification = Nothing: Exit Function
 
@@ -1374,7 +1477,7 @@ Private Sub CleanupGeneratedSheets()
     For Each ws In ThisWorkbook.Worksheets
         If ws.Name = SHEET_BETWEEN Or ws.Name = SHEET_NOLOC Or ws.Name = SHEET_NAOCAD Then
             ws.Delete
-        ElseIf UCase$(Left$(ws.Name, 6)) = "M”DUL" Or UCase$(Left$(ws.Name, 6)) = "MODUL" Then
+        ElseIf UCase$(Left$(ws.Name, 6)) = "M√ìDUL" Or UCase$(Left$(ws.Name, 6)) = "MODUL" Then
             If Not IsDataSheet(ws) Then ws.Delete
         End If
     Next ws
@@ -1396,13 +1499,13 @@ Private Function ResolveModuleSheet(ByVal locA As String, ByVal locB As String) 
     locA = Trim$(locA)
     locB = Trim$(locB)
 
-    ' 1) SÛ vai pra "Sem LocalizaÁ„o" se OS DOIS estiverem vazios
+    ' 1) S√≥ vai pra "Sem Localiza√ß√£o" se OS DOIS estiverem vazios
     If Len(locA) = 0 And Len(locB) = 0 Then
         ResolveModuleSheet = SHEET_NOLOC
         Exit Function
     End If
 
-    ' 2) Se apenas um tiver localizaÁ„o, usa a localizaÁ„o existente
+    ' 2) Se apenas um tiver localiza√ß√£o, usa a localiza√ß√£o existente
     If Len(locA) = 0 Then
         ResolveModuleSheet = SanitizeSheetName(locB)
         Exit Function
@@ -1413,7 +1516,7 @@ Private Function ResolveModuleSheet(ByVal locA As String, ByVal locB As String) 
         Exit Function
     End If
 
-    ' 3) Se os dois tÍm localizaÁ„o
+    ' 3) Se os dois t√™m localiza√ß√£o
     If StrComp(locA, locB, vbTextCompare) = 0 Then
         ResolveModuleSheet = SanitizeSheetName(locA)
     Else
@@ -1426,7 +1529,7 @@ Private Function ConnLocationText(ByVal locA As String, ByVal locB As String) As
     locB = Trim$(CStr(locB))
 
     If Len(locA) = 0 And Len(locB) = 0 Then
-        ConnLocationText = "SEM LOCALIZA«√O"
+        ConnLocationText = "SEM LOCALIZA√á√ÉO"
     ElseIf Len(locA) = 0 Then
         ConnLocationText = locB
     ElseIf Len(locB) = 0 Then
